@@ -140,5 +140,22 @@ jobs:
       - name: E2E (auth, tenancy isolation, conformance, platform)
         run: npm run test:e2e
 
-      - name: Ensure OpenAPI artifact
+      - name: Export the OpenAPI document
+        # `openapi/openapi.json` is gitignored and written at boot by `main.ts`,
+        # which CI never runs — so the check below asserted a file nothing had
+        # produced and failed every run. `openapi:export` is the script that
+        # exists for exactly this; it boots AppModule, so it needs the database
+        # and Redis services, which are already up by this point.
+        run: npm run openapi:export
+
+      - name: Ensure build artifacts
         run: test -f openapi/openapi.json && test -f dist/main.js
+
+      - name: Upload the OpenAPI document
+        # The frontend's own CI consumes this (`npm run api:sync` falls back to
+        # a sibling checkout), so publishing it makes the contract available
+        # without needing both repos side by side.
+        uses: actions/upload-artifact@v4
+        with:
+          name: openapi
+          path: openapi/openapi.json
