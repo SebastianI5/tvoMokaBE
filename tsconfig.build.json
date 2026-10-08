@@ -1,0 +1,29 @@
+{
+  "extends": "./tsconfig.json",
+  /*
+   * `rootDir` must be pinned to src: `vitest.config.e2e.ts` and `scripts/*.ts`
+   * live outside it, so without this TypeScript infers the common root as the
+   * project directory and emits to `dist/src/**` instead of `dist/**`. That
+   * silently breaks every path the runtime relies on — `dist/main.js`,
+   * `dist/database/data-source.js` in docker-entrypoint.sh, and the
+   * `dist/migrations/*.js` glob in the DataSource.
+   */
+  "compilerOptions": {
+    "rootDir": "src",
+    /*
+     * `deleteOutDir` in nest-cli.json wipes dist on every build, which leaves
+     * an incremental build stale: tsc trusts tsconfig.build.tsbuildinfo, sees
+     * nothing to do, and emits nothing at all. The build then "succeeds" with
+     * no dist directory. Incremental buys nothing here, so turn it off.
+     */
+    "incremental": false
+  },
+  "exclude": [
+    "node_modules",
+    "test",
+    "dist",
+    "scripts",
+    "vitest.config.e2e.ts",
+    "**/*spec.ts"
+  ]
+}

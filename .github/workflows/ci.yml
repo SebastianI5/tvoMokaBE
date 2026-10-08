@@ -1,0 +1,144 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: tvomoka
+          POSTGRES_PASSWORD: tvomoka
+          POSTGRES_DB: tvomoka
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tvomoka -d tvomoka"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_DATABASE: tvomoka
+      # The runtime role: no BYPASSRLS, so the isolation suite is meaningful.
+      # Created by the "Create database roles" step below, which mirrors
+      # tvoMokaSETUP/initdb/01-roles.sh.
+      #
+      # This previously read `tvomoka` — the bootstrap superuser — so every
+      # assertion in tenant-isolation.e2e-spec.ts passed while proving nothing,
+      # and the conformance suite's first check (which exists to catch exactly
+      # that) was the only thing standing between CI and a false green.
+      DB_USERNAME: tvomoka_app
+      DB_PASSWORD: tvomoka_app
+      # Migrations and seeds own the schema and create tables.
+      DB_MIGRATION_USERNAME: tvomoka_owner
+      DB_MIGRATION_PASSWORD: tvomoka_owner
+      TENANT_ENFORCEMENT: true
+      REDIS_HOST: localhost
+      REDIS_PORT: 6379
+      JWT_ACCESS_SECRET: ci-access-secret-change-me-32chars
+      JWT_REFRESH_SECRET: ci-refresh-secret-change-me-32chars
+      JWT_ACCESS_TTL: 15m
+      JWT_REFRESH_TTL_DAYS: 30
+      COOKIE_SECURE: false
+      CORS_ORIGIN: http://localhost:4200
+      MAIL_HOST: localhost
+      MAIL_PORT: 1025
+      MAIL_FROM: noreply@tvomoka.local
+      APP_PUBLIC_URL: http://localhost:4200
+      ACCOUNT_PURGE_DAYS: 30
+      ALLOW_WEAK_SECRETS: true
+      SEED_ON_BOOT: false
+      REGISTRATION_ENABLED: true
+      # Consumed by the seed steps; the platform e2e suite signs in as both.
+      SEED_OWNER_EMAIL: owner@tvomoka.local
+      SEED_OWNER_PASSWORD: ChangeMe123!
+      SEED_ORG_NAME: tvoMOKA
+      SEED_ROOT_EMAIL: root@tvomoka.com
+      SEED_ROOT_PASSWORD: 123QWEasd!
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+
+      - name: Create database roles
+        # Mirrors tvoMokaSETUP/initdb/01-roles.sh, which the compose stack runs
+        # on a fresh volume. Without it the app role does not exist, the
+        # EnableRls migration refuses to run, and the isolation suite has no
+        # role that row-level security applies to.
+        env:
+          PGPASSWORD: tvomoka
+        run: |
+          psql -h localhost -U tvomoka -d tvomoka -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tvomoka_owner') THEN
+              CREATE ROLE tvomoka_owner LOGIN PASSWORD 'tvomoka_owner';
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tvomoka_app') THEN
+              CREATE ROLE tvomoka_app LOGIN PASSWORD 'tvomoka_app'
+                NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOINHERIT;
+            END IF;
+          END
+          $$;
+          ALTER SCHEMA public OWNER TO tvomoka_owner;
+          GRANT CONNECT ON DATABASE tvomoka TO tvomoka_app, tvomoka_owner;
+          GRANT CREATE ON DATABASE tvomoka TO tvomoka_owner;
+          GRANT USAGE ON SCHEMA public TO tvomoka_app;
+          GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO tvomoka_app;
+          GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO tvomoka_app;
+          ALTER DEFAULT PRIVILEGES FOR ROLE tvomoka_owner IN SCHEMA public
+            GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO tvomoka_app;
+          ALTER DEFAULT PRIVILEGES FOR ROLE tvomoka_owner IN SCHEMA public
+            GRANT USAGE, SELECT ON SEQUENCES TO tvomoka_app;
+          SQL
+
+      - name: Typecheck
+        # Covers `test/` as well as `src/`: the e2e files run on Vitest and have
+        # their own tsconfig, so `nest build` alone never typechecks them.
+        run: npm run typecheck
+
+      - name: Lint
+        # `npm run lint` rewrites files with --fix, so it reports success on a
+        # tree it just changed and is useless as a gate. `lint:check` runs the
+        # same config without writing.
+        run: npm run lint:check
+
+      - run: npm run build
+      - run: npm test -- --passWithNoTests
+
+      - name: Run migrations
+        run: node ./node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js
+
+      - name: Seed tenant and platform accounts
+        # The platform and tenancy e2e suites sign in as the seeded OWNER and
+        # ROOT. Without this they fail on empty cookie jars rather than on
+        # anything they are meant to assert.
+        run: |
+          npm run seed
+          npm run seed:root
+
+      - name: E2E (auth, tenancy isolation, conformance, platform)
+        run: npm run test:e2e
+
+      - name: Ensure OpenAPI artifact
+        run: test -f openapi/openapi.json && test -f dist/main.js

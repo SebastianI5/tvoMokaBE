@@ -1,0 +1,5 @@
+export enum CompanyStatus {
+  ACTIVE = 'ACTIVE',
+  SUSPENDED = 'SUSPENDED',
+  PENDING_DELETION = 'PENDING_DELETION',
+}

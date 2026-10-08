@@ -1,0 +1,16 @@
+{
+  // The e2e suite runs on Vitest, not Jest (see vitest.config.e2e.ts: Nest 11+
+  // ships ESM, which the CJS Jest runner cannot load). Both provide global
+  // `describe`/`it`/`expect`, and whichever type package the root config picks
+  // up wins — so `expect.poll`, which exists only in Vitest, failed to compile
+  // while the tests themselves passed. Declaring the types here keeps
+  // `tsc --noEmit` honest about what these files actually run against.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["vitest/globals", "node"]
+  },
+  // `exclude` is reset because the parent's list excludes this directory, which
+  // would otherwise leave this config with no inputs at all.
+  "exclude": [],
+  "include": ["**/*.ts"]
+}
