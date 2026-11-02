@@ -77,6 +77,13 @@ describe('validateEnv', () => {
         JWT_ACCESS_SECRET: 'dev-access-secret-change-me-32chars',
       }),
     ).toThrow(/weak JWT secrets/);
+    expect(() =>
+      validateEnv({
+        ...base,
+        NODE_ENV: 'production',
+        JWT_ACCESS_SECRET: 'replace-this-access-secret-before-boot',
+      }),
+    ).toThrow(/weak JWT secrets/);
   });
 
   it('allows them when an operator opts in explicitly', () => {

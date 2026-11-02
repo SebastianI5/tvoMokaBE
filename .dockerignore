@@ -3,5 +3,7 @@ dist
 coverage
 .git
 .env
+.env.*
+*.log
 *.md
 test

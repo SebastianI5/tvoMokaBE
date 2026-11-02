@@ -5,6 +5,10 @@ const WEAK_SECRETS = new Set([
   'dev-refresh-secret-change-me-32chars',
   'changeme',
   'secret',
+  // Placeholders shipped in tvoMokaSETUP/deploy/.env.example. Production
+  // must refuse a stack that was booted from the example file unchanged.
+  'replace-this-access-secret-before-boot',
+  'replace-this-refresh-secret-before-boot',
 ]);
 
 /**

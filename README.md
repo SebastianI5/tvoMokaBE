@@ -1,6 +1,10 @@
 # tvoMokaBE
 
-NestJS API for the tvoMOKA enterprise CRM boilerplate.
+NestJS API for the tvoMOKA multi-tenant shell (auth, RBAC, audit, platform). Customers, pipelines and deals are not in this API.
+
+Clone this next to `tvoMokaFE` and `tvoMokaSETUP` (see the parent [README](https://github.com/SebastianI5/tvoMokaSETUP/blob/main/README.md)). Production on one host: [deploy/README.md](https://github.com/SebastianI5/tvoMokaSETUP/blob/main/deploy/README.md).
+
+`openapi/openapi.json` is the committed contract. `npm run openapi:export` rewrites it, and CI fails if the result differs. Uploads use an in-memory adapter — replace `LocalStorageAdapter` before storing a file.
 
 ## Quick start
 

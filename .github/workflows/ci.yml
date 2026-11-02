@@ -141,12 +141,15 @@ jobs:
         run: npm run test:e2e
 
       - name: Export the OpenAPI document
-        # `openapi/openapi.json` is gitignored and written at boot by `main.ts`,
-        # which CI never runs — so the check below asserted a file nothing had
-        # produced and failed every run. `openapi:export` is the script that
-        # exists for exactly this; it boots AppModule, so it needs the database
-        # and Redis services, which are already up by this point.
+        # Boots AppModule, so it needs the database and Redis services, which
+        # are already up. The committed openapi/openapi.json is the contract
+        # the frontend clones; this step fails when the export drifts from it.
         run: npm run openapi:export
+
+      - name: OpenAPI snapshot matches the export
+        run: |
+          git ls-files --error-unmatch openapi/openapi.json
+          git diff --exit-code -- openapi/openapi.json
 
       - name: Ensure build artifacts
         run: test -f openapi/openapi.json && test -f dist/main.js
