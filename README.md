@@ -1,6 +1,18 @@
 # tvoMokaBE
 
-NestJS API for the tvoMOKA multi-tenant shell (auth, RBAC, audit, platform). Customers, pipelines and deals are not in this API.
+NestJS API of **[tvoMOKA](https://github.com/SebastianI5/tvoMokaSETUP)**, a multi-tenant B2B SaaS foundation: authentication, RBAC, audit and platform administration. Customers, pipelines and deals are not in this API.
+
+## What's inside
+
+- NestJS 11, TypeORM, PostgreSQL with row-level security on a request-scoped tenant transaction
+- JWT in httpOnly cookies, opaque refresh tokens with rotation and reuse detection
+- RBAC with permission keys, CASL policies, origin-based CSRF guard
+- Redis-backed rate limiting and BullMQ jobs (account purge, token cleanup)
+- Audit log, GDPR deletion with PII scrubbing, committed OpenAPI contract checked in CI
+
+Architecture and security notes: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Design decisions: [docs/adr](docs/adr).
+
+## Setup
 
 Clone this next to `tvoMokaFE` and `tvoMokaSETUP` (see the parent [README](https://github.com/SebastianI5/tvoMokaSETUP/blob/main/README.md)). Production on one host: [deploy/README.md](https://github.com/SebastianI5/tvoMokaSETUP/blob/main/deploy/README.md).
 
